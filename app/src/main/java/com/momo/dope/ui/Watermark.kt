@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.core.content.res.ResourcesCompat
@@ -18,12 +19,12 @@ fun Modifier.watermark(text: String): Modifier = composed {
     val paint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = ResourcesCompat.getFont(ctx, R.font.barlow_condensed_semibold)
-            color = android.graphics.Color.argb(22, 190, 200, 210)   // dim silver, barely there
             textSize = 15f * dp
             letterSpacing = 0.12f
         }
     }
     drawBehind {
+        paint.color = palette.watermark.toArgb()   // barely there
         val w = paint.measureText(text)
         val stepX = w + 48f * dp
         val stepY = 56f * dp

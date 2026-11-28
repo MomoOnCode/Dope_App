@@ -156,7 +156,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val w10 = cardWind10
         return c.points.map { p ->
             val h = makeHold(p, prof, settings)
-            CardRow(p.yd, h.dialElevMil, h.driftMil, w10?.points?.firstOrNull { it.yd == p.yd }?.let { it.windMil - it.spinMil }, p)
+            CardRow(p.yd, h.dialElevMil, h.elevMil, h.driftMil, w10?.points?.firstOrNull { it.yd == p.yd }?.let { it.windMil - it.spinMil }, p)
         }
     }
 

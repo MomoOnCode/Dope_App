@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -19,6 +20,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import com.momo.dope.ui.palette
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.max
@@ -27,10 +30,10 @@ import kotlin.math.min
 /** Where to hold on the reticle, in mils (+x right, +y down). */
 data class HoldPoint(val x: Double, val y: Double)
 
-val ReticleInk = Color(0xFFF2F4F6)
-val ReticleAccent = Color(0xFFFF7A1A)
-val ReticleTap = Color(0xFF4DD0E1)
-val SceneColor = Color(0xFF1B2127)
+val ReticleInk: Color get() = palette.reticleInk
+val ReticleAccent: Color get() = palette.accent
+val ReticleTap: Color get() = palette.reticleTap
+val SceneColor: Color get() = palette.reticleScene
 
 /**
  * Draws the EBR-7C MRAD reticle as seen through the scope at [magnification] (FFP: the reticle scales with
@@ -47,13 +50,16 @@ fun ReticleView(
     onLongPress: (() -> Unit)? = null,
     showTree: Boolean = true,
     resetKey: Int = 0,
+    /** Shifts the resting centre of the reticle (px), e.g. up so panels over the bottom of the view do not cover the tree. */
+    centerOffset: Offset = Offset.Zero,
 ) {
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     LaunchedEffect(resetKey) { zoom = 1f; pan = Offset.Zero }
     val density = LocalDensity.current
+    val rest by rememberUpdatedState(centerOffset)
     val labelPaint = remember {
-        Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(255, 242, 244, 246); textAlign = Paint.Align.CENTER }
+        Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     }
 
     // Field of view across the view, in mils, for this magnification (24 ft @ 100 yd at 5x per Vortex).
@@ -65,7 +71,7 @@ fun ReticleView(
                 detectTransformGestures { centroid, panDelta, zoomDelta, _ ->
                     val newZoom = (zoom * zoomDelta).coerceIn(0.5f, 8f)
                     // keep the point under the fingers fixed while zooming
-                    val c = Offset(size.width / 2f, size.height / 2f)
+                    val c = Offset(size.width / 2f, size.height / 2f) + rest
                     pan = (pan + panDelta) + (centroid - c - pan) * (1 - newZoom / zoom)
                     zoom = newZoom
                 }
@@ -75,7 +81,7 @@ fun ReticleView(
                     onTap = { p ->
                         if (onTap != null) {
                             val pxPerMil = basePxPerMil(size.width.toFloat(), size.height.toFloat(), fovMil) * zoom
-                            val c = Offset(size.width / 2f, size.height / 2f) + pan
+                            val c = Offset(size.width / 2f, size.height / 2f) + rest + pan
                             onTap(HoldPoint(((p.x - c.x) / pxPerMil).toDouble(), ((p.y - c.y) / pxPerMil).toDouble()))
                         }
                     },
@@ -85,7 +91,7 @@ fun ReticleView(
             }
     ) {
         val pxPerMil = basePxPerMil(size.width, size.height, fovMil) * zoom
-        val center = Offset(size.width / 2f, size.height / 2f) + pan
+        val center = Offset(size.width / 2f, size.height / 2f) + rest + pan
         val fovRadius = (fovMil / 2.0 * pxPerMil).toFloat()
         drawCircle(SceneColor, fovRadius, center)
         drawReticle(center, pxPerMil.toFloat(), fovRadius, labelPaint, density.density, showTree)
@@ -110,6 +116,7 @@ private fun DrawScope.drawMarker(center: Offset, pxPerMil: Float, p: HoldPoint, 
 
 private fun DrawScope.drawReticle(center: Offset, pxPerMil: Float, fovRadius: Float, paint: Paint, dp: Float, showTree: Boolean) {
     val ink = ReticleInk
+    paint.color = ink.toArgb()
     fun px(m: Double) = (m * pxPerMil).toFloat()
     fun stroke(mil: Double) = max(px(mil), 1.2f * dp)
     val line = stroke(Ebr7c.LINE)

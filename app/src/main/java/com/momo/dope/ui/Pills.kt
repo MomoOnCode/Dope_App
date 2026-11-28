@@ -31,13 +31,13 @@ import com.momo.dope.windHoldStr
 
 /** One colour per kind of information so the eye can find it fast. */
 object PillColors {
-    val Distance = Ink
-    val Elev = Accent
-    val WindHold = Blue
-    val WindCond = Green
-    val Atmo = Purple
-    val Load = Muted
-    val Warn = com.momo.dope.ui.Warn
+    val Distance get() = Ink
+    val Elev get() = Accent
+    val WindHold get() = Blue
+    val WindCond get() = Green
+    val Atmo get() = Purple
+    val Load get() = Muted
+    val Warn get() = com.momo.dope.ui.Warn
 }
 
 /** Small label + value token with a coloured frame. */

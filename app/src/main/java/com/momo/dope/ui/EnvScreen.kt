@@ -93,7 +93,7 @@ fun EnvScreen(vm: AppViewModel) {
                         else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                     },
                     enabled = !busy, shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = androidx.compose.ui.graphics.Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
                 ) { Text(if (busy) "Reading…" else "Read sensors", fontFamily = Barlow, fontSize = 15.sp) }
             }
             if (status.isNotEmpty()) { Spacer(Modifier.height(6.dp)); Hint(status) }

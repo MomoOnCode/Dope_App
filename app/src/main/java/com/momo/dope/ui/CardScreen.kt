@@ -27,7 +27,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.momo.dope.AppViewModel
+import android.widget.Toast
+import androidx.compose.material.icons.filled.SaveAlt
 import com.momo.dope.data.CardExport
+import com.momo.dope.data.cardElevStr
+import com.momo.dope.data.cardW10Str
+import com.momo.dope.data.cardWindStr
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
@@ -53,7 +58,11 @@ fun CardScreen(vm: AppViewModel, onPick: () -> Unit) {
         val ctx = LocalContext.current
         ScreenHeader("Dope card") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { CardExport.shareText(ctx, CardExport.text(prof, vm.conditions, vm.cardRows()), "Dope card · ${prof.name}") }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Notes, "Share as text", tint = Muted) }
+                IconButton(onClick = { CardExport.shareText(ctx, CardExport.text(prof, vm.conditions, vm.cardRows(), st.cardInches), "Dope card · ${prof.name}") }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Notes, "Share as text", tint = Muted) }
+                IconButton(onClick = {
+                    val path = CardExport.saveToPictures(ctx, CardExport.render(ctx, prof, vm.conditions, st, vm.cardRows()), prof.name)
+                    Toast.makeText(ctx, if (path != null) "Saved to $path" else "Could not save the card", Toast.LENGTH_LONG).show()
+                }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.SaveAlt, "Save to phone", tint = Accent) }
                 IconButton(onClick = { CardExport.share(ctx, CardExport.render(ctx, prof, vm.conditions, st, vm.cardRows()), "Dope card · ${prof.name}") }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Share, "Share image", tint = Accent) }
                 IconButton(onClick = { CardExport.print(ctx, CardExport.render(ctx, prof, vm.conditions, st, vm.cardRows()), "Dope card · ${prof.name}") }, modifier = Modifier.size(36.dp)) { Icon(Icons.Filled.Print, "Print", tint = Accent) }
             }
@@ -73,7 +82,12 @@ fun CardScreen(vm: AppViewModel, onPick: () -> Unit) {
                 )
             }
             Spacer(Modifier.weight(1f))
-            Text("tap a row to solve it", style = labelStyle(Muted, 10.sp))
+            FilterChip(
+                selected = st.cardInches, onClick = { vm.setSettings(st.copy(cardInches = !st.cardInches)) },
+                label = { Text(if (st.cardInches) "INCHES" else "MRAD", fontFamily = Condensed, fontSize = 16.sp) },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Accent.copy(alpha = 0.22f), selectedLabelColor = Ink, containerColor = Panel, labelColor = Ink),
+                border = FilterChipDefaults.filterChipBorder(enabled = true, selected = st.cardInches, borderColor = Border, selectedBorderColor = Accent.copy(alpha = 0.6f)),
+            )
         }
         Spacer(Modifier.height(Gap))
         Column(
@@ -85,7 +99,8 @@ fun CardScreen(vm: AppViewModel, onPick: () -> Unit) {
                 .border(1.dp, Border, RoundedCornerShape(16.dp))
         ) {
             Row(Modifier.fillMaxWidth().background(PanelAlt).padding(vertical = 8.dp)) {
-                Head("YD", 1f); Head("ELEV", 1.1f, Accent); Head("WIND", 1f, Blue); Head("W/10", 1f); Head("FPS", 0.9f); Head("MACH", 0.8f)
+                val inch = st.cardInches
+                Head("YD", 1f); Head(if (inch) "DROP IN" else "ELEV", 1.1f, Accent); Head(if (inch) "WIND IN" else "WIND", 1f, Blue); Head(if (inch) "W/10 IN" else "W/10", 1f); Head("FPS", 0.9f); Head("MACH", 0.8f)
             }
             LazyColumn(Modifier.fillMaxSize()) {
                 items(card.points) { p ->
@@ -96,22 +111,22 @@ fun CardScreen(vm: AppViewModel, onPick: () -> Unit) {
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .background(if (selected) Accent.copy(alpha = 0.18f) else if (whole) Color(0xFF181E25) else Color.Transparent)
+                            .background(if (selected) Accent.copy(alpha = 0.18f) else if (whole) palette.rowAlt else Color.Transparent)
                             .clickable { vm.setDistance(p.yd); onPick() }
                             .padding(vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Cell(fmt0(p.yd), 1f, if (whole) Ink else Muted)
-                        Cell(elevStr(h.dialElevMil), 1.1f, Accent)
-                        Cell(windHoldStr(h.driftMil), 1f, Blue)
-                        Cell(w10mil?.let { fmt1(abs(it)) } ?: "", 1f, Muted)
+                        Cell(cardElevStr(h.dialElevMil, h.elevMil, p.yd, st.cardInches), 1.1f, Accent)
+                        Cell(cardWindStr(h.driftMil, p.yd, st.cardInches), 1f, Blue)
+                        Cell(cardW10Str(w10mil, p.yd, st.cardInches), 1f, Muted)
                         Cell(fmt0(p.fps), 0.9f, Muted)
                         Cell(fmt2(p.mach), 0.8f, if (p.mach < 1.2) Warn else Muted)
                     }
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Text("tap a row to solve it · tap MRAD / INCHES to switch units", style = labelStyle(Muted, 10.sp), modifier = Modifier.padding(vertical = 6.dp))
     }
 }
 

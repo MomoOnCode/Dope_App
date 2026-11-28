@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.momo.dope.AppViewModel
 import com.momo.dope.ballistics.DragModel
 import com.momo.dope.ballistics.Solver
+import com.momo.dope.ballistics.Wind
 import com.momo.dope.elevStr
 import com.momo.dope.fmt0
 import com.momo.dope.fmt1
@@ -55,6 +56,7 @@ import com.momo.dope.fmt2
 import com.momo.dope.fmtG
 import com.momo.dope.model.HoldMode
 import com.momo.dope.model.Profile
+import com.momo.dope.model.ThemeMode
 import com.momo.dope.model.TruingKind
 import com.momo.dope.model.toShotSpec
 import java.text.SimpleDateFormat
@@ -82,7 +84,7 @@ fun MoreScreen(vm: AppViewModel) {
         "profiles" -> Column(Modifier.fillMaxSize().padding(horizontal = Gutter)) { SubHeader("Rifle profiles") { page = "menu" }; ProfilesScreen(vm, onEdit = { editId = it; page = "edit" }) }
         "edit" -> Column(Modifier.fillMaxSize().padding(horizontal = Gutter)) { SubHeader(if (editId == null) "New profile" else "Edit profile") { page = "profiles" }; ProfileEditScreen(vm, editId, onDone = { page = "profiles" }) }
         "truing" -> Column(Modifier.fillMaxSize().padding(horizontal = Gutter)) { SubHeader("Truing") { page = "menu" }; TruingScreen(vm) }
-        "tools" -> Column(Modifier.fillMaxSize().padding(horizontal = Gutter)) { SubHeader("Tools") { page = "menu" }; ToolsScreen() }
+        "tools" -> Column(Modifier.fillMaxSize().padding(horizontal = Gutter)) { SubHeader("Tools") { page = "menu" }; ToolsScreen(vm) }
         "settings" -> Column(Modifier.fillMaxSize().padding(horizontal = Gutter)) { SubHeader("Settings") { page = "menu" }; SettingsScreen(vm) }
     }
 }
@@ -112,7 +114,7 @@ fun ProfilesScreen(vm: AppViewModel, onEdit: (String?) -> Unit) {
         for (p in vm.data.profiles) {
             val active = p.id == vm.profile?.id
             Column(
-                Modifier.fillMaxWidth().background(if (active) androidx.compose.ui.graphics.Color(0xFF2B1A0C) else Panel, RoundedCornerShape(12.dp))
+                Modifier.fillMaxWidth().background(if (active) palette.activeRow else Panel, RoundedCornerShape(12.dp))
                     .clickable { vm.selectProfile(p.id) }.padding(14.dp)
             ) {
                 Text(p.name, color = if (active) Accent else Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -282,14 +284,41 @@ fun TruingScreen(vm: AppViewModel) {
 
 // ---------------------------------------------------------------- tools
 @Composable
-fun ToolsScreen() {
+fun ToolsScreen(vm: AppViewModel) {
     var sizeIn by rememberSaveable { mutableStateOf(18.0) }
     var mils by rememberSaveable { mutableStateOf(1.0) }
-    var yd by rememberSaveable { mutableStateOf(500.0) }
+    var yd by rememberSaveable { mutableStateOf(vm.data.distanceYd) }
     var mil2 by rememberSaveable { mutableStateOf(1.0) }
     var wMph by rememberSaveable { mutableStateOf(10.0) }
     var wClock by rememberSaveable { mutableStateOf(2.0) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // ---- quick reference at one range: what a mil is worth, and the wind factor for the active load
+        val spec = vm.spec
+        val zeroRad = vm.zeroRad
+        // Wind-only drift for a 10 mph full-value crosswind (no spin, no Coriolis), same as the card's W/10 column.
+        val w10 = remember(spec, zeroRad, yd) {
+            if (spec == null || zeroRad == null || yd <= 0) null
+            else Solver.at(spec.copy(wind = Wind.fromClock(10.0, 9.0), latitudeDeg = null, azimuthDeg = null), yd, zeroRad)?.let { abs(it.windMil - it.spinMil) }
+        }
+        val inPerMil = yd * 0.036
+        DopeCard(title = "At ${fmt0(yd)} yd", accent = Green, trailing = {
+            if (yd != vm.data.distanceYd) TextButton(onClick = { yd = vm.data.distanceYd }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp), modifier = Modifier.height(28.dp)) {
+                Text("Use solve distance (${fmt0(vm.data.distanceYd)})", color = Accent, fontFamily = Barlow, fontSize = 12.sp)
+            }
+        }) {
+            NumField("Distance", yd, { yd = it }, Modifier.fillMaxWidth(), "yd")
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Stat("in per mil", fmt1(inPerMil), color = Accent)
+                Stat("in per click", fmt2(inPerMil * vm.settings.clickMil))
+                Stat("W/10 mil", w10?.let { fmt2(it) } ?: "—", color = Blue)
+                Stat("W/10 in", w10?.let { fmt1(it * inPerMil) } ?: "—")
+            }
+            Spacer(Modifier.height(8.dp))
+            Hint("W/10 is the wind hold for a 10 mph full-value crosswind with ${vm.profile?.name ?: "no profile"} in the current conditions. Scale it: 5 mph is half, 15 mph is 1.5×." +
+                (w10?.let { " Per 1 mph: ${fmt2(it / 10)} mil." } ?: " The bullet does not reach this distance."))
+        }
+
         SectionTitle("Mil ranging")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField("Target size", sizeIn, { sizeIn = it }, Modifier.weight(1f), "in")
@@ -336,6 +365,13 @@ fun SettingsScreen(vm: AppViewModel) {
         }
         SwitchRow("Round dial values to clicks", s.roundToClick, { vm.setSettings(s.copy(roundToClick = it)) })
         SwitchRow("Keep screen on", s.keepScreenOn, { vm.setSettings(s.copy(keepScreenOn = it)) })
+        SectionTitle("Appearance")
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            val modes = listOf(ThemeMode.DARK to "Dark", ThemeMode.LIGHT to "Light", ThemeMode.SYSTEM to "Follow phone")
+            modes.forEachIndexed { i, (m, label) ->
+                SegmentedButton(selected = s.themeMode == m, onClick = { vm.setSettings(s.copy(themeMode = m)) }, shape = SegmentedButtonDefaults.itemShape(i, modes.size)) { Text(label, fontSize = 12.sp) }
+            }
+        }
         SectionTitle("Default hold mode")
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             val modes = listOf(HoldMode.DIAL_ELEV_HOLD_WIND to "Dial E / hold W", HoldMode.HOLD_BOTH to "Hold both", HoldMode.DIAL_BOTH to "Dial both")

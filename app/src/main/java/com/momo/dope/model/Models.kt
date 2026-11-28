@@ -86,6 +86,8 @@ enum class HoldMode {
     DIAL_BOTH,
 }
 
+enum class ThemeMode { DARK, LIGHT, SYSTEM }
+
 @Serializable
 data class Settings(
     val cardStepYd: Double = 50.0,
@@ -102,6 +104,9 @@ data class Settings(
     val autoWeather: Boolean = false,
     /** Also apply the model wind (speed + direction relative to the shot azimuth). Off by default: read the wind yourself. */
     val autoWeatherWind: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.DARK,
+    /** Card shows drop and drift in inches at the target instead of MRAD. */
+    val cardInches: Boolean = false,
 )
 
 @Serializable

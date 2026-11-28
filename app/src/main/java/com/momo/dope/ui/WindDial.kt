@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -31,7 +32,7 @@ import kotlin.math.sqrt
 @Composable
 fun WindDial(clock: Double, speedMph: Double, onClock: (Double) -> Unit, modifier: Modifier = Modifier, size: Dp = 150.dp) {
     val density = LocalDensity.current
-    val labelPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.argb(255, 140, 155, 170); textAlign = Paint.Align.CENTER } }
+    val labelPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER } }
     val accent = Green
 
     fun toClock(p: Offset, w: Float, h: Float): Double {
@@ -57,6 +58,7 @@ fun WindDial(clock: Double, speedMph: Double, onClock: (Double) -> Unit, modifie
         drawCircle(PanelAlt, r, Offset(cx, cy))
         drawCircle(Border, r, Offset(cx, cy), style = Stroke(1.5f * dp))
         labelPaint.textSize = 11f * dp
+        labelPaint.color = Muted.toArgb()
         for (h in 1..12) {
             val a = (h * 30.0) * PI / 180.0
             val major = h % 3 == 0

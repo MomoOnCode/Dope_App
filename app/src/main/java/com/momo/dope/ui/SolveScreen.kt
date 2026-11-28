@@ -121,13 +121,12 @@ fun DistanceCard(vm: AppViewModel) {
             Spacer(Modifier.weight(1f))
             NumField("Set", d, { vm.setDistance(it) }, Modifier.width(112.dp))
         }
-        Slider(
-            value = d.toFloat(),
-            onValueChange = { vm.setDistance((it / 5f).roundToInt() * 5.0) },
-            valueRange = 0f..max.toFloat(),
-            colors = SliderDefaults.colors(thumbColor = Accent, activeTrackColor = Accent, inactiveTrackColor = PanelAlt),
-        )
-        BumpRow(10.0, 50.0, { vm.bumpDistance(it) })
+        Spacer(Modifier.height(8.dp))
+        DistanceRuler(d, max, { vm.setDistance(it) })
+        Spacer(Modifier.height(8.dp))
+        BumpRow(1.0, 100.0, { vm.bumpDistance(it) })
+        Spacer(Modifier.height(6.dp))
+        Hint("Drag the tape to set the distance, flick it to go far.")
     }
 }
 
